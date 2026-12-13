@@ -32,7 +32,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
   <style>
-    :root {
+    :root, html[data-theme="dark"], body[data-theme="dark"] {
       color-scheme: dark;
       --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -45,6 +45,7 @@
       --bg-subcard: rgba(16, 28, 23, 0.72);
       --bg-input: rgba(8, 14, 11, 0.88);
       --bg-topbar: rgba(6, 10, 8, 0.72);
+      --switch-off-bg: rgba(100, 122, 111, 0.35);
 
       --glass-border: rgba(167, 243, 208, 0.10);
       --glass-border-light: rgba(110, 231, 183, 0.24);
@@ -90,6 +91,7 @@
       --bg-subcard: #EDF3F0;
       --bg-input: #FFFFFF;
       --bg-topbar: rgba(243, 247, 245, 0.74);
+      --switch-off-bg: rgba(70, 91, 81, 0.24);
 
       --glass-border: rgba(6, 78, 59, 0.10);
       --glass-border-light: rgba(5, 150, 105, 0.28);
@@ -635,8 +637,8 @@
       width: 38px;
       height: 22px;
       border-radius: 999px;
-      background: var(--bg-input);
-      border: 1px solid var(--glass-border-light);
+      background: var(--switch-off-bg);
+      border: 1px solid var(--glass-border);
       position: relative;
       transition: background 0.2s ease, border-color 0.2s ease;
       flex-shrink: 0;
@@ -1158,7 +1160,7 @@
         <!-- Zero-Trust CSV Drop Zone -->
         <div class="drop-zone" id="csvDropZone" tabindex="0" role="button" aria-label="Drop bank or credit card CSV export">
           <div class="drop-zone-title">Drop Bank / Card CSV Export</div>
-          <div class="drop-zone-sub">Parsed &amp; PII-scrubbed in browser memory. Card numbers, account tokens &amp; personal names are stripped locally.</div>
+          <div class="drop-zone-sub">Expected columns: <strong>Date</strong>, <strong>Description / Merchant</strong>, <strong>Amount</strong> (auto-detected). Card numbers, account tokens &amp; personal names are stripped locally.</div>
           <div class="drop-zone-actions">
             <button type="button" class="btn btn-sm" id="btnPickCsv">Choose .CSV File</button>
             <button type="button" class="btn btn-sm" id="btnDownloadSampleCsv">Sample CSV</button>
@@ -1174,7 +1176,7 @@
         </div>
 
         <div class="builder-controls">
-          <input type="search" id="toolSearch" placeholder="Search tools (e.g. Zapier, Slack)..." aria-label="Search SaaS tools">
+          <input type="search" id="toolSearch" placeholder="Search 42 tools..." aria-label="Search SaaS tools">
           <select id="categoryFilter" aria-label="Filter by category">
             <option value="all">All Categories</option>
             <option value="Project Management">Project Mgmt</option>
@@ -1354,7 +1356,9 @@
     <div class="modal-card">
       <div class="card-header" style="margin-bottom:8px;">
         <h3 class="card-title" id="customModalTitle">Add Custom SaaS Tool</h3>
-        <button type="button" class="btn btn-sm" id="btnCloseCustom" aria-label="Close modal">✕</button>
+        <button type="button" class="btn btn-sm" id="btnCloseCustom" aria-label="Close modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <form id="customToolForm">
         <div class="form-grid">
@@ -1424,6 +1428,7 @@
         themeMode = mode;
         const resolved = mode === 'system' ? (sysMedia && sysMedia.matches ? 'light' : 'dark') : mode;
         document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.style.colorScheme = resolved;
         const bgHex = resolved === 'light' ? '#F3F7F5' : '#060A08';
         document.documentElement.style.backgroundColor = bgHex;
         const metaTheme = document.getElementById('metaThemeColor');
@@ -1588,6 +1593,7 @@
       let showOwnedReplacements = true;
       let verdictChartInstance = null;
       let categoryChartInstance = null;
+      let uidCounter = 0;
 
       function createStackEntry(itemDef, overrides = {}) {
         const seats = overrides.seats || 1;
@@ -1595,7 +1601,7 @@
           ? overrides.monthly
           : (itemDef.perSeat ? itemDef.defaultMonthly * seats : itemDef.defaultMonthly);
         return {
-          uid: itemDef.id + '_' + Math.random().toString(36).slice(2, 7),
+          uid: 'row_' + (++uidCounter) + '_' + itemDef.id,
           id: itemDef.id,
           name: itemDef.name,
           category: itemDef.category,
@@ -1934,7 +1940,9 @@
               </td>
               <td class="mono-num" style="text-align:right; font-weight:600;">${fmtMoney(item.annual)}</td>
               <td style="text-align:center;">
-                <button type="button" class="btn btn-sm" data-remove="${item.uid}" title="Remove tool" aria-label="Remove ${escapeHtml(item.name)}">✕</button>
+                <button type="button" class="btn btn-sm" data-remove="${item.uid}" title="Remove tool" aria-label="Remove ${escapeHtml(item.name)}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
               </td>
             </tr>
           `;
@@ -2029,7 +2037,14 @@
             maintainAspectRatio: false,
             scales: {
               x: { ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 } }, grid: { display: false } },
-              y: { ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) }, grid: { color: gridColor } }
+              y: {
+                ticks: {
+                  color: textColor,
+                  font: { family: 'JetBrains Mono', size: 10 },
+                  callback: v => v === 0 ? '$0' : (v >= 1000 ? '$' + (v % 1000 === 0 ? (v / 1000) : (v / 1000).toFixed(1)) + 'k' : '$' + v)
+                },
+                grid: { color: gridColor }
+              }
             },
             plugins: {
               legend: {
