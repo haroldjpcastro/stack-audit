@@ -1,0 +1,2311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#060A08" id="metaThemeColor">
+  <script>
+    (function () {
+      var mode = 'system';
+      try {
+        var saved = localStorage.getItem('stackaudit_theme');
+        if (saved === 'system' || saved === 'dark' || saved === 'light') mode = saved;
+      } catch (_) {}
+      var isLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      var resolved = mode === 'system' ? (isLight ? 'light' : 'dark') : mode;
+      var bgHex = resolved === 'light' ? '#F3F7F5' : '#060A08';
+      var html = document.documentElement;
+      html.setAttribute('data-theme', resolved);
+      html.style.backgroundColor = bgHex;
+      var meta = document.getElementById('metaThemeColor');
+      if (meta) meta.setAttribute('content', bgHex);
+    })();
+  </script>
+  <title>StackAudit — SaaS Stack &amp; Kill-or-Replace Audit Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+      --bg-base: #060A08;
+      --bg-elevated: #0B120F;
+      --bg-surface: rgba(13, 22, 18, 0.78);
+      --bg-surface-hover: rgba(19, 33, 27, 0.90);
+      --bg-subcard: rgba(16, 28, 23, 0.72);
+      --bg-input: rgba(8, 14, 11, 0.88);
+      --bg-topbar: rgba(6, 10, 8, 0.72);
+
+      --glass-border: rgba(167, 243, 208, 0.10);
+      --glass-border-light: rgba(110, 231, 183, 0.24);
+      --specular-edge: inset 0 1px 0 0 rgba(209, 250, 229, 0.14);
+
+      --emerald-deep: #064E3B;
+      --emerald-primary: #059669;
+      --emerald-bright: #10B981;
+      --emerald-glow: #34D399;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+
+      --accent-teal: #2DD4BF;
+      --accent-amber: #F59E0B;
+      --accent-amber-soft: rgba(245, 158, 11, 0.14);
+      --accent-rose: #F43F5E;
+      --accent-rose-soft: rgba(244, 63, 94, 0.14);
+
+      --text-main: #F4FBF7;
+      --text-secondary: #D1FAE5;
+      --text-muted: #94A89E;
+      --text-dim: #647A6F;
+
+      --title-gradient: linear-gradient(135deg, #FFFFFF 0%, #D1FAE5 55%, #6EE7B7 100%);
+      --title-muted-ink: #86A396;
+      --btn-primary-bg: linear-gradient(135deg, #10B981 0%, #059669 50%, #047857 100%);
+      --btn-primary-hover: linear-gradient(135deg, #34D399 0%, #10B981 50%, #059669 100%);
+      --card-wash: radial-gradient(120% 80% at 10% 0%, rgba(16, 185, 129, 0.07) 0%, transparent 55%);
+      --ambient-glow-1: rgba(5, 150, 105, 0.18);
+      --ambient-glow-2: rgba(13, 148, 136, 0.12);
+
+      --card-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.72), 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+      --card-shadow-hover: 0 24px 52px -14px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(52, 211, 153, 0.18);
+      --btn-shadow: 0 4px 16px -2px rgba(5, 150, 105, 0.42), inset 0 1px 0 0 rgba(255, 255, 255, 0.25);
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html[data-theme="light"], body[data-theme="light"] {
+      color-scheme: light;
+      --bg-base: #F3F7F5;
+      --bg-elevated: #FFFFFF;
+      --bg-surface: rgba(255, 255, 255, 0.88);
+      --bg-surface-hover: rgba(236, 253, 245, 0.75);
+      --bg-subcard: #EDF3F0;
+      --bg-input: #FFFFFF;
+      --bg-topbar: rgba(243, 247, 245, 0.74);
+
+      --glass-border: rgba(6, 78, 59, 0.10);
+      --glass-border-light: rgba(5, 150, 105, 0.28);
+      --specular-edge: inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+
+      --emerald-primary: #047857;
+      --emerald-bright: #059669;
+      --emerald-glow: #10B981;
+      --emerald-soft: rgba(5, 150, 105, 0.10);
+
+      --accent-amber: #D97706;
+      --accent-amber-soft: rgba(217, 119, 6, 0.12);
+      --accent-rose: #E11D48;
+      --accent-rose-soft: rgba(225, 29, 72, 0.10);
+
+      --text-main: #0B1913;
+      --text-secondary: #065F46;
+      --text-muted: #465B51;
+      --text-dim: #6B7F75;
+
+      --title-gradient: linear-gradient(135deg, #06281E 0%, #065F46 60%, #059669 100%);
+      --title-muted-ink: #5A7166;
+      --btn-primary-bg: linear-gradient(135deg, #059669 0%, #047857 55%, #064E3B 100%);
+      --btn-primary-hover: linear-gradient(135deg, #10B981 0%, #059669 55%, #047857 100%);
+      --card-wash: radial-gradient(120% 80% at 10% 0%, rgba(5, 150, 105, 0.05) 0%, transparent 58%);
+      --ambient-glow-1: rgba(16, 185, 129, 0.10);
+      --ambient-glow-2: rgba(13, 148, 136, 0.07);
+
+      --card-shadow: 0 14px 34px -14px rgba(6, 40, 30, 0.10), 0 2px 6px -1px rgba(6, 40, 30, 0.05);
+      --card-shadow-hover: 0 20px 42px -12px rgba(6, 78, 59, 0.15), 0 0 0 1px rgba(5, 150, 105, 0.22);
+      --btn-shadow: 0 4px 14px -2px rgba(4, 120, 87, 0.30), inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: #060A08;
+      background-color: var(--bg-base);
+      font-family: var(--font-sans);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.011em;
+    }
+    html[data-theme="light"] {
+      background-color: #F3F7F5;
+      background-color: var(--bg-base);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      min-height: 100svh;
+      min-height: 100dvh;
+      overflow-x: clip;
+      max-width: 100%;
+    }
+    body {
+      background: transparent;
+      background-image:
+        linear-gradient(to bottom, var(--bg-base) 0%, transparent 96px),
+        linear-gradient(to top, var(--bg-base) 0%, transparent 140px),
+        radial-gradient(circle at 14% 14%, var(--ambient-glow-1) 0%, transparent 46%),
+        radial-gradient(circle at 86% 72%, var(--ambient-glow-2) 0%, transparent 44%);
+    }
+
+    .safari-top-tint {
+      position: fixed;
+      top: 0;
+      inset-inline: 0;
+      height: 3px;
+      z-index: 51;
+      pointer-events: none;
+      background-color: var(--bg-base);
+    }
+
+    /* Sticky Frosted Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: transparent;
+      padding-top: env(safe-area-inset-top, 0px);
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .topbar-glass {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--bg-topbar);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--btn-primary-bg);
+      box-shadow: var(--btn-shadow);
+      display: grid;
+      place-items: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+    .brand-text {
+      min-width: 0;
+    }
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(15px, 2.2vw, 18px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      background: var(--title-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-role {
+      display: inline;
+      font-weight: 500;
+      font-size: 12px;
+      -webkit-text-fill-color: var(--text-muted);
+      color: var(--text-muted);
+      margin-left: 6px;
+    }
+    @media (max-width: 559px) {
+      .brand-role {
+        display: block;
+        margin-left: 0;
+        font-size: 11px;
+      }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--emerald-bright);
+      background: var(--emerald-soft);
+      border: 1px solid var(--glass-border-light);
+    }
+    @media (max-width: 900px) {
+      .privacy-pill {
+        display: none;
+      }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 13px;
+      max-width: 100%;
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-subcard);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--specular-edge);
+      cursor: pointer;
+      transition: transform 0.25s var(--ease-spring), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--glass-border-light);
+      transform: translateY(-1px);
+    }
+    .btn:active {
+      transform: translateY(0);
+    }
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: var(--btn-shadow);
+    }
+    .btn-primary:hover {
+      background: var(--btn-primary-hover);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-sm {
+      min-height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .btn-wrap {
+      white-space: normal;
+      text-align: center;
+      line-height: 1.3;
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
+    .btn-icon-nudge {
+      transition: transform 0.25s var(--ease-spring);
+      flex-shrink: 0;
+    }
+    .btn:hover .btn-icon-nudge {
+      transform: translateX(2px);
+    }
+    @media (max-width: 479px) {
+      .btn-label-desktop {
+        display: none;
+      }
+      .topbar-actions .btn {
+        padding: 0 10px;
+      }
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px max(16px, env(safe-area-inset-right, 0px)) max(96px, calc(72px + env(safe-area-inset-bottom, 0px))) max(16px, env(safe-area-inset-left, 0px));
+    }
+    @media (min-width: 768px) {
+      .container {
+        padding: 24px max(24px, env(safe-area-inset-right, 0px)) 48px max(24px, env(safe-area-inset-left, 0px));
+      }
+    }
+
+    /* Hero Header */
+    .hero-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .hero-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--emerald-bright);
+      margin-bottom: 6px;
+    }
+    .hero-title {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: clamp(24px, 3.6vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      background: var(--title-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-title .muted-ink {
+      -webkit-text-fill-color: var(--title-muted-ink);
+      color: var(--title-muted-ink);
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 66ch;
+      line-height: 1.5;
+    }
+
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Glass & Specular Cards */
+    .glass-card {
+      position: relative;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      background-image: var(--card-wash);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--card-shadow), var(--specular-edge);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 18px;
+      transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), border-color 0.3s ease;
+    }
+    .specular-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background: radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(52, 211, 153, 0.11), transparent 60%);
+    }
+    .specular-card:hover::before {
+      opacity: 1;
+    }
+
+    /* 2-Column Workspace Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: minmax(350px, 415px) minmax(0, 1fr);
+        gap: 22px;
+      }
+      .glass-card.sticky-panel {
+        position: sticky;
+        top: calc(78px + env(safe-area-inset-top, 0px));
+        max-height: calc(100dvh - 98px - env(safe-area-inset-top, 0px));
+        overflow-y: auto;
+      }
+    }
+
+    section[id] {
+      scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
+    }
+
+    /* Form Controls */
+    input, select, textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--emerald-bright);
+      box-shadow: 0 0 0 3px var(--emerald-soft);
+    }
+    input[type="number"] {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      padding: 0;
+      border: none;
+      background: transparent;
+      accent-color: var(--emerald-bright);
+      cursor: pointer;
+    }
+
+    /* Section Headings inside cards */
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-main);
+    }
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* CSV Drop Zone */
+    .drop-zone {
+      border: 1.5px dashed var(--glass-border-light);
+      border-radius: 12px;
+      background: var(--bg-subcard);
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease-spring);
+      margin-bottom: 14px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--emerald-bright);
+      background: var(--emerald-soft);
+      transform: translateY(-1px);
+    }
+    .drop-zone-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 3px;
+    }
+    .drop-zone-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .drop-zone-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .csv-status {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--glass-border-light);
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .csv-status.visible {
+      display: block;
+    }
+
+    /* Quick Stack Builder */
+    .builder-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 130px);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .catalog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 390px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .catalog-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-subcard);
+      border: 1px solid var(--glass-border);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .catalog-item.is-active {
+      border-color: var(--glass-border-light);
+      background: var(--emerald-soft);
+    }
+    .catalog-item-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .catalog-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .catalog-item-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .switch-track {
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--glass-border-light);
+      position: relative;
+      transition: background 0.2s ease, border-color 0.2s ease;
+      flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: transform 0.25s var(--ease-spring), background 0.2s ease;
+    }
+    .switch input:checked + .switch-track {
+      background: var(--emerald-primary);
+      border-color: var(--emerald-bright);
+    }
+    .switch input:checked + .switch-track::after {
+      transform: translateX(16px);
+      background: #FFFFFF;
+    }
+    .switch-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* Right Column Dashboard */
+    .dashboard-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    /* Executive Metrics Bar */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 768px) {
+      .metrics-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    .metric-card {
+      padding: 14px 15px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      background-image: var(--card-wash);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--card-shadow), var(--specular-edge);
+      transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), border-color 0.3s ease;
+      min-width: 0;
+    }
+    .metric-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--card-shadow-hover);
+      border-color: var(--glass-border-light);
+    }
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+    .metric-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: clamp(20px, 2.4vw, 25px);
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+    .metric-value.is-rose { color: var(--accent-rose); }
+    .metric-value.is-amber { color: var(--accent-amber); }
+    .metric-value.is-emerald { color: var(--emerald-bright); }
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    /* Control Strip above Ledger */
+    .audit-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+    }
+    .audit-toolbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .audit-toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+    @media (min-width: 768px) {
+      .charts-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      }
+    }
+    .chart-box {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 700px;
+    }
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--glass-border);
+      vertical-align: middle;
+      font-size: 13px;
+    }
+    tbody tr {
+      transition: background 0.18s ease;
+    }
+    tbody tr:hover {
+      background: var(--bg-surface-hover);
+    }
+    tbody tr td:first-child {
+      border-left: 2px solid transparent;
+    }
+    tbody tr:hover td:first-child {
+      border-left: 2px solid var(--emerald-bright);
+    }
+
+    .mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .badge-kill {
+      background: var(--accent-rose-soft);
+      color: var(--accent-rose);
+      border: 1px solid rgba(244, 63, 94, 0.28);
+    }
+    .badge-replace {
+      background: var(--accent-amber-soft);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+    }
+    .badge-retain {
+      background: var(--emerald-soft);
+      color: var(--emerald-bright);
+      border: 1px solid var(--glass-border-light);
+    }
+
+    .blueprint-box {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-subcard);
+      border-left: 2.5px solid var(--emerald-bright);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .blueprint-box strong {
+      color: var(--emerald-bright);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    /* Inline table inputs */
+    .inline-num {
+      width: 78px;
+      padding: 5px 7px;
+      font-size: 12.5px;
+      text-align: right;
+    }
+    .inline-seats {
+      width: 60px;
+      padding: 5px 6px;
+      font-size: 12.5px;
+      text-align: center;
+    }
+    .inline-select {
+      width: auto;
+      min-width: 106px;
+      padding: 5px 7px;
+      font-size: 12px;
+    }
+
+    /* 30-Day Roadmap */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+    @media (min-width: 768px) {
+      .roadmap-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    .roadmap-phase {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--bg-subcard);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .phase-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .phase-tag.w1 { color: var(--accent-rose); }
+    .phase-tag.w2 { color: var(--accent-amber); }
+    .phase-tag.w3 { color: var(--emerald-bright); }
+    .phase-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .phase-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .phase-list li {
+      margin-bottom: 5px;
+    }
+    .phase-savings {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--glass-border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--emerald-bright);
+    }
+
+    /* Direct Consultative CTA inside Roadmap */
+    .consult-cta {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--glass-border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .consult-cta-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.45;
+      max-width: 62ch;
+    }
+    .consult-cta-sub {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--glass-border-light);
+      box-shadow: var(--card-shadow);
+      padding: 20px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .form-group {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+    .form-group label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Advisory Attribution Footer */
+    .advisory-footer {
+      margin-top: 24px;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .advisory-footer-meta {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+    .advisory-footer-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--emerald-bright);
+      margin-bottom: 4px;
+    }
+    .advisory-footer-kicker a {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: rgba(16, 185, 129, 0.45);
+      text-underline-offset: 2px;
+    }
+    .advisory-footer-copy {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      max-width: 66ch;
+    }
+    .advisory-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .advisory-footer-actions .btn {
+      min-height: 44px;
+      padding: 0 14px;
+      text-decoration: none;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom, 0px));
+      right: 20px;
+      z-index: 120;
+      padding: 10px 15px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--emerald-bright);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--card-shadow);
+      display: none;
+    }
+    .toast.is-visible {
+      display: block;
+    }
+
+    @media print {
+      .screen-only, .topbar, .safari-top-tint, .sticky-panel, .audit-toolbar-right, .modal-backdrop, .toast {
+        display: none !important;
+      }
+      .workspace-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .glass-card, .metric-card {
+        box-shadow: none !important;
+        border: 1px solid #ccc !important;
+        background: #fff !important;
+        color: #111 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="safari-top-tint" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-glass" aria-hidden="true"></div>
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">StackAudit <span class="brand-role">SaaS Kill-or-Replace Calculator</span></h1>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="privacy-pill" title="All CSV parsing and calculations run strictly in browser memory.">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          100% Client-Side
+        </span>
+        <button type="button" class="btn" id="btnExportPdf" title="Export 30-Day Kill-or-Replace Roadmap PDF">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="btn-label-desktop">Export PDF</span>
+        </button>
+        <button type="button" class="btn" id="btnTheme" aria-label="Theme: System" title="Theme: System (click to cycle)">
+          <span id="themeIcon"></span>
+          <span class="btn-label-desktop" id="themeLabel">System</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero-banner">
+      <div>
+        <div class="hero-kicker">Zero-Login · Zero Server Transmission · $0 Owned Architecture</div>
+        <h2 class="hero-title">Stop Paying Rental Taxes. <span class="muted-ink">Own Your Stack.</span></h2>
+        <p class="hero-sub">Drop a bank/card CSV or load an SMB preset to isolate zombie seats, category overlaps, and SaaS tools you can replace with $0 Google Apps Script &amp; Workspace systems.</p>
+      </div>
+      <div class="preset-strip">
+        <button type="button" class="btn btn-sm" id="btnPresetA">Preset A: 2-Person Agency (~$1,050/mo)</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnPresetB">Preset B: 12-Person Ops (~$4,100/mo)</button>
+        <button type="button" class="btn btn-sm" id="btnClearStack">Clear</button>
+      </div>
+    </div>
+
+    <div class="workspace-grid">
+      <!-- LEFT PANEL: INPUT ENGINE -->
+      <aside class="glass-card specular-card sticky-panel" aria-label="Stack Input Engine">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">1. Statement &amp; Stack Input</h3>
+            <div class="card-subtitle">Local PII-sanitized CSV parser + 40+ tool catalog</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="btnOpenCustom">+ Custom</button>
+        </div>
+
+        <!-- Zero-Trust CSV Drop Zone -->
+        <div class="drop-zone" id="csvDropZone" tabindex="0" role="button" aria-label="Drop bank or credit card CSV export">
+          <div class="drop-zone-title">Drop Bank / Card CSV Export</div>
+          <div class="drop-zone-sub">Parsed &amp; PII-scrubbed in browser memory. Card numbers, account tokens &amp; personal names are stripped locally.</div>
+          <div class="drop-zone-actions">
+            <button type="button" class="btn btn-sm" id="btnPickCsv">Choose .CSV File</button>
+            <button type="button" class="btn btn-sm" id="btnDownloadSampleCsv">Sample CSV</button>
+          </div>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;">
+        </div>
+        <div class="csv-status" id="csvStatus"></div>
+
+        <!-- Quick Stack Builder -->
+        <div class="card-header" style="margin-top:6px; margin-bottom:8px;">
+          <h3 class="card-title" style="font-size:13.5px;">Quick Stack Builder (42 Tools)</h3>
+          <span class="mono-num" style="font-size:11px; color:var(--text-muted);" id="activeCountLabel">0 active</span>
+        </div>
+
+        <div class="builder-controls">
+          <input type="search" id="toolSearch" placeholder="Search tools (e.g. Zapier, Slack)..." aria-label="Search SaaS tools">
+          <select id="categoryFilter" aria-label="Filter by category">
+            <option value="all">All Categories</option>
+            <option value="Project Management">Project Mgmt</option>
+            <option value="Automation">Automation</option>
+            <option value="CRM & Intake">CRM &amp; Intake</option>
+            <option value="Scheduling">Scheduling</option>
+            <option value="Communication">Comm &amp; Support</option>
+            <option value="Analytics & Ops">Analytics &amp; Ops</option>
+          </select>
+        </div>
+
+        <div class="catalog-list" id="catalogList"></div>
+      </aside>
+
+      <!-- RIGHT PANEL: OUTPUT DASHBOARD -->
+      <div class="dashboard-stack">
+        <!-- Executive Metrics Bar -->
+        <section class="metrics-grid" id="metricsBar" aria-label="Executive Metrics">
+          <div class="metric-card">
+            <div class="metric-label">Current Monthly Burn</div>
+            <div class="metric-value mono-num" id="kpiMonthlyBurn">$0</div>
+            <div class="metric-sub" id="kpiAnnualBurn">$0 / yr across 0 tools</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Immediate "Kill" Waste</div>
+            <div class="metric-value is-rose mono-num" id="kpiKillWaste">$0</div>
+            <div class="metric-sub" id="kpiKillSub">0 zombie / duplicate tools</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">"Replace w/ Code" Potential</div>
+            <div class="metric-value is-amber mono-num" id="kpiReplacePotential">$0</div>
+            <div class="metric-sub" id="kpiReplaceSub">Owned Apps Script / Workspace</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Net 12-Mo Cash Reclaimed</div>
+            <div class="metric-value is-emerald mono-num" id="kpiNetReclaimed">$0</div>
+            <div class="metric-sub" id="kpiNetPct">0% annual burn reduction</div>
+          </div>
+        </section>
+
+        <!-- Audit Controls Bar -->
+        <section class="glass-card audit-toolbar">
+          <div class="audit-toolbar-left">
+            <label class="switch">
+              <input type="checkbox" id="toggleOwned" checked>
+              <span class="switch-track"></span>
+              <span class="switch-label">Show $0 Owned Replacements</span>
+            </label>
+          </div>
+          <div class="audit-toolbar-right">
+            <button type="button" class="btn btn-sm" id="btnCopySummary">Copy Markdown Plan</button>
+            <button type="button" class="btn btn-sm btn-primary btn-wrap" id="btnExportPdf2">Export 30-Day Plan PDF</button>
+          </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="charts-grid" id="chartsSection" aria-label="Visual Spend Breakdown">
+          <div class="glass-card specular-card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Annual Spend Verdict</h3>
+                <div class="card-subtitle">Retain vs. Kill vs. Replace ($0 Owned)</div>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="verdictChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card specular-card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Category Burn vs. Post-Audit</h3>
+                <div class="card-subtitle">Annualized spend before &amp; after 30-day execution</div>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- Active Stack Audit Ledger -->
+        <section class="glass-card specular-card" id="ledgerSection">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">2. Active Stack Audit Ledger</h3>
+              <div class="card-subtitle">Adjust seats, exact billed monthly cost, or 30-day activity. Zero price lock-in.</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tool &amp; Category</th>
+                  <th style="width:72px;">Seats</th>
+                  <th style="width:94px;">Monthly ($)</th>
+                  <th style="width:105px;">Opened &le;30d?</th>
+                  <th style="width:118px;">Verdict</th>
+                  <th style="width:90px; text-align:right;">Annual</th>
+                  <th style="width:42px;"></th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 30-Day Execution Roadmap -->
+        <section class="glass-card specular-card" id="roadmapSection">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">3. Phased 30-Day Kill-or-Replace Roadmap</h3>
+              <div class="card-subtitle">Tactical execution sequence generated deterministically from your stack</div>
+            </div>
+          </div>
+
+          <div class="roadmap-grid">
+            <div class="roadmap-phase">
+              <span class="phase-tag w1">Week 1 · Eliminate</span>
+              <h4 class="phase-title">Kill Zombie &amp; Duplicate Seats</h4>
+              <ul class="phase-list" id="roadmapW1"></ul>
+              <div class="phase-savings" id="roadmapW1Savings">Reclaimed: $0 / yr</div>
+            </div>
+
+            <div class="roadmap-phase">
+              <span class="phase-tag w2">Week 2 · Consolidate</span>
+              <h4 class="phase-title">Unify Overlapping Workflows</h4>
+              <ul class="phase-list" id="roadmapW2"></ul>
+              <div class="phase-savings" id="roadmapW2Savings">Consolidated: 0 overlaps</div>
+            </div>
+
+            <div class="roadmap-phase">
+              <span class="phase-tag w3">Weeks 3–4 · Migrate to Owned</span>
+              <h4 class="phase-title">Deploy $0 Apps Script &amp; Workspace</h4>
+              <ul class="phase-list" id="roadmapW3"></ul>
+              <div class="phase-savings" id="roadmapW3Savings">Reclaimed: $0 / yr</div>
+            </div>
+          </div>
+
+          <div class="consult-cta">
+            <div class="consult-cta-text">
+              Want these replacements deployed in 2 weeks with $0 ongoing SaaS fees?
+              <span class="consult-cta-sub">Get production Google Apps Script webhooks, Sheets relational trackers, and static intake portals built for your team.</span>
+            </div>
+            <a href="https://calendar.app.google/KG8VgEm2BWaaafAU6" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-wrap">
+              <span>Schedule a Technical Strategy Call</span>
+              <svg class="btn-icon-nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <!-- Advisory Attribution Footer -->
+        <aside class="glass-card advisory-footer screen-only" aria-label="Architect Attribution">
+          <div class="advisory-footer-meta">
+            <div class="advisory-footer-kicker">
+              Engineered by <a href="https://haroldjpcastro.github.io/" target="_blank" rel="noopener noreferrer">Harold Castro</a> · Strategic Operations &amp; AI Systems Architect
+            </div>
+            <p class="advisory-footer-copy">
+              Replacing brittle multi-seat SaaS stacks with owned, zero-infrastructure Google Workspace, Apps Script, and static web architectures.
+            </p>
+          </div>
+          <div class="advisory-footer-actions">
+            <a href="https://haroldjpcastro.github.io/" target="_blank" rel="noopener noreferrer" class="btn">Portfolio</a>
+            <a href="https://calendar.app.google/KG8VgEm2BWaaafAU6" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <span>Book Systems Audit</span>
+              <svg class="btn-icon-nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add Custom Tool Modal -->
+  <div class="modal-backdrop" id="customModal" role="dialog" aria-modal="true" aria-labelledby="customModalTitle">
+    <div class="modal-card">
+      <div class="card-header" style="margin-bottom:8px;">
+        <h3 class="card-title" id="customModalTitle">Add Custom SaaS Tool</h3>
+        <button type="button" class="btn btn-sm" id="btnCloseCustom" aria-label="Close modal">✕</button>
+      </div>
+      <form id="customToolForm">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="custName">Vendor / Tool Name</label>
+            <input type="text" id="custName" required placeholder="e.g. Webflow, Linear, Superhuman">
+          </div>
+          <div class="form-group">
+            <label for="custCategory">Category</label>
+            <select id="custCategory">
+              <option value="Project Management">Project Management</option>
+              <option value="Automation">Automation</option>
+              <option value="CRM & Intake">CRM &amp; Intake</option>
+              <option value="Scheduling">Scheduling</option>
+              <option value="Communication">Communication</option>
+              <option value="Analytics & Ops">Analytics &amp; Ops</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="custSeats">Active Seats</label>
+            <input type="number" id="custSeats" min="1" value="1" required>
+          </div>
+          <div class="form-group">
+            <label for="custMonthly">Monthly Cost ($)</label>
+            <input type="number" id="custMonthly" min="0" step="1" value="49" required>
+          </div>
+          <div class="form-group">
+            <label for="custActive">Opened in Last 30 Days?</label>
+            <select id="custActive">
+              <option value="true">Yes (Active)</option>
+              <option value="false">No (Zombie)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+          <button type="button" class="btn btn-sm" id="btnCancelCustom">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-primary">Add to Audit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. THEME ENGINE (System -> Dark -> Light)
+         ========================================================================= */
+      const THEME_MODES = ['system', 'dark', 'light'];
+      const sysMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+      let themeMode = 'system';
+      try {
+        const saved = localStorage.getItem('stackaudit_theme');
+        if (THEME_MODES.includes(saved)) themeMode = saved;
+      } catch (_) {}
+
+      const THEME_ICONS = {
+        system: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+        dark: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        light: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+      };
+
+      function applyTheme(mode) {
+        themeMode = mode;
+        const resolved = mode === 'system' ? (sysMedia && sysMedia.matches ? 'light' : 'dark') : mode;
+        document.documentElement.setAttribute('data-theme', resolved);
+        const bgHex = resolved === 'light' ? '#F3F7F5' : '#060A08';
+        document.documentElement.style.backgroundColor = bgHex;
+        const metaTheme = document.getElementById('metaThemeColor');
+        if (metaTheme) metaTheme.setAttribute('content', bgHex);
+        const iconEl = document.getElementById('themeIcon');
+        const labelEl = document.getElementById('themeLabel');
+        const btnTheme = document.getElementById('btnTheme');
+        if (iconEl) iconEl.innerHTML = THEME_ICONS[mode];
+        const cap = mode.charAt(0).toUpperCase() + mode.slice(1);
+        if (labelEl) labelEl.textContent = cap;
+        if (btnTheme) {
+          btnTheme.setAttribute('aria-label', 'Theme: ' + cap);
+          btnTheme.setAttribute('title', 'Theme: ' + cap + ' (click to cycle)');
+        }
+        try { localStorage.setItem('stackaudit_theme', mode); } catch (_) {}
+        if (typeof renderCharts === 'function' && window.Chart) renderCharts();
+      }
+
+      if (sysMedia && sysMedia.addEventListener) {
+        sysMedia.addEventListener('change', () => {
+          if (themeMode === 'system') applyTheme('system');
+        });
+      }
+
+      /* =========================================================================
+         2. DETERMINISTIC SAAS CATALOG (42 PRE-MAPPED TOOLS) & MERCHANT REGEXES
+         ========================================================================= */
+      const BLUEPRINTS = {
+        webhook: 'Google Apps Script Web App (`doPost`) posting JSON payloads directly to Google Sheets & Gmail API ($0/mo).',
+        intake: 'Static Tailwind HTML intake form hosted on GitHub Pages or Google Forms feeding directly to Google Sheets ($0/mo).',
+        scheduling: 'Native Google Workspace Appointment Scheduling or zero-maintenance Apps Script Calendar wrapper ($0/mo).',
+        pm_overlap: 'Consolidated Google Sheets relational Kanban & task tracker with automated Apps Script trigger notifications ($0/mo).',
+        helpdesk: 'Shared Google Workspace Collaborative Inbox + Apps Script SLA routing & auto-tagging ($0/mo).',
+        esign: 'Google Docs template + Apps Script PDF generator & Drive/Gmail approval trail ($0/mo).'
+      };
+
+      const TOOL_CATALOG = [
+        // Project Management (8)
+        { id: 'monday', name: 'Monday.com', category: 'Project Management', defaultMonthly: 24, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /monday\.com|monday\s*inc/i },
+        { id: 'asana', name: 'Asana', category: 'Project Management', defaultMonthly: 25, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /asana/i },
+        { id: 'clickup', name: 'ClickUp', category: 'Project Management', defaultMonthly: 19, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /clickup/i },
+        { id: 'notion', name: 'Notion', category: 'Project Management', defaultMonthly: 15, perSeat: true, replaceable: false, blueprintKey: 'pm_overlap', regex: /notion/i },
+        { id: 'trello', name: 'Trello', category: 'Project Management', defaultMonthly: 12, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /trello/i },
+        { id: 'jira', name: 'Jira', category: 'Project Management', defaultMonthly: 16, perSeat: true, replaceable: false, blueprintKey: 'pm_overlap', regex: /atlassian|jira/i },
+        { id: 'linear', name: 'Linear', category: 'Project Management', defaultMonthly: 16, perSeat: true, replaceable: false, blueprintKey: 'pm_overlap', regex: /linear\.app|linear/i },
+        { id: 'basecamp', name: 'Basecamp', category: 'Project Management', defaultMonthly: 15, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /basecamp/i },
+
+        // Automation & Connectors (5)
+        { id: 'zapier', name: 'Zapier', category: 'Automation', defaultMonthly: 99, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /zapier|zap\*/i },
+        { id: 'make', name: 'Make (Integromat)', category: 'Automation', defaultMonthly: 49, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /make\.com|integromat/i },
+        { id: 'n8n', name: 'n8n Cloud', category: 'Automation', defaultMonthly: 50, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /n8n/i },
+        { id: 'workato', name: 'Workato', category: 'Automation', defaultMonthly: 350, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /workato/i },
+        { id: 'tray', name: 'Tray.io', category: 'Automation', defaultMonthly: 300, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /tray\.io/i },
+
+        // CRM & Intake / Forms (9)
+        { id: 'hubspot', name: 'HubSpot', category: 'CRM & Intake', defaultMonthly: 150, perSeat: true, replaceable: false, blueprintKey: 'intake', regex: /hubspot/i },
+        { id: 'pipedrive', name: 'Pipedrive', category: 'CRM & Intake', defaultMonthly: 49, perSeat: true, replaceable: false, blueprintKey: 'intake', regex: /pipedrive/i },
+        { id: 'salesforce', name: 'Salesforce', category: 'CRM & Intake', defaultMonthly: 165, perSeat: true, replaceable: false, blueprintKey: 'intake', regex: /salesforce|sfdc/i },
+        { id: 'typeform', name: 'Typeform', category: 'CRM & Intake', defaultMonthly: 59, perSeat: false, replaceable: true, blueprintKey: 'intake', regex: /typeform/i },
+        { id: 'jotform', name: 'Jotform', category: 'CRM & Intake', defaultMonthly: 39, perSeat: false, replaceable: true, blueprintKey: 'intake', regex: /jotform/i },
+        { id: 'tally', name: 'Tally Pro', category: 'CRM & Intake', defaultMonthly: 29, perSeat: false, replaceable: true, blueprintKey: 'intake', regex: /tally\.so|tally/i },
+        { id: 'docusign', name: 'DocuSign', category: 'CRM & Intake', defaultMonthly: 45, perSeat: true, replaceable: true, blueprintKey: 'esign', regex: /docusign/i },
+        { id: 'pandadoc', name: 'PandaDoc', category: 'CRM & Intake', defaultMonthly: 49, perSeat: true, replaceable: true, blueprintKey: 'esign', regex: /pandadoc/i },
+        { id: 'paperform', name: 'Paperform', category: 'CRM & Intake', defaultMonthly: 29, perSeat: false, replaceable: true, blueprintKey: 'intake', regex: /paperform/i },
+
+        // Scheduling (4)
+        { id: 'calendly', name: 'Calendly', category: 'Scheduling', defaultMonthly: 16, perSeat: true, replaceable: true, blueprintKey: 'scheduling', regex: /calendly/i },
+        { id: 'savvycal', name: 'SavvyCal', category: 'Scheduling', defaultMonthly: 12, perSeat: true, replaceable: true, blueprintKey: 'scheduling', regex: /savvycal/i },
+        { id: 'acuity', name: 'Acuity Scheduling', category: 'Scheduling', defaultMonthly: 27, perSeat: false, replaceable: true, blueprintKey: 'scheduling', regex: /acuity/i },
+        { id: 'chilipiper', name: 'Chili Piper', category: 'Scheduling', defaultMonthly: 45, perSeat: true, replaceable: true, blueprintKey: 'scheduling', regex: /chili\s*piper/i },
+
+        // Communication & Support (8)
+        { id: 'slack', name: 'Slack', category: 'Communication', defaultMonthly: 15, perSeat: true, replaceable: false, blueprintKey: 'helpdesk', regex: /slack/i },
+        { id: 'intercom', name: 'Intercom', category: 'Communication', defaultMonthly: 99, perSeat: true, replaceable: true, blueprintKey: 'helpdesk', regex: /intercom/i },
+        { id: 'zendesk', name: 'Zendesk', category: 'Communication', defaultMonthly: 55, perSeat: true, replaceable: true, blueprintKey: 'helpdesk', regex: /zendesk/i },
+        { id: 'helpscout', name: 'Help Scout', category: 'Communication', defaultMonthly: 25, perSeat: true, replaceable: true, blueprintKey: 'helpdesk', regex: /help\s*scout/i },
+        { id: 'front', name: 'Front', category: 'Communication', defaultMonthly: 59, perSeat: true, replaceable: true, blueprintKey: 'helpdesk', regex: /frontapp|front\.com/i },
+        { id: 'loom', name: 'Loom', category: 'Communication', defaultMonthly: 15, perSeat: true, replaceable: false, blueprintKey: 'helpdesk', regex: /loom\.com|loom/i },
+        { id: 'zoom', name: 'Zoom', category: 'Communication', defaultMonthly: 16, perSeat: true, replaceable: false, blueprintKey: 'helpdesk', regex: /zoom\.us|zoom\s*video/i },
+        { id: 'crisp', name: 'Crisp Chat', category: 'Communication', defaultMonthly: 45, perSeat: false, replaceable: true, blueprintKey: 'helpdesk', regex: /crisp\.chat|crisp/i },
+
+        // Analytics, Docs & Ops (8)
+        { id: 'grammarly', name: 'Grammarly Business', category: 'Analytics & Ops', defaultMonthly: 15, perSeat: true, replaceable: false, blueprintKey: 'pm_overlap', regex: /grammarly/i },
+        { id: 'airtable', name: 'Airtable', category: 'Analytics & Ops', defaultMonthly: 24, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /airtable/i },
+        { id: 'coda', name: 'Coda', category: 'Analytics & Ops', defaultMonthly: 12, perSeat: true, replaceable: true, blueprintKey: 'pm_overlap', regex: /coda\.io|coda/i },
+        { id: 'retool', name: 'Retool', category: 'Analytics & Ops', defaultMonthly: 50, perSeat: true, replaceable: true, blueprintKey: 'intake', regex: /retool/i },
+        { id: 'databox', name: 'Databox', category: 'Analytics & Ops', defaultMonthly: 79, perSeat: false, replaceable: true, blueprintKey: 'webhook', regex: /databox/i },
+        { id: 'quickbooks', name: 'QuickBooks Online', category: 'Analytics & Ops', defaultMonthly: 90, perSeat: false, replaceable: false, blueprintKey: 'webhook', regex: /intuit|quickbooks|qb\*/i },
+        { id: 'squarespace', name: 'Squarespace', category: 'Analytics & Ops', defaultMonthly: 33, perSeat: false, replaceable: true, blueprintKey: 'intake', regex: /sqsp\*|squarespace/i },
+        { id: 'gworkspace', name: 'Google Workspace', category: 'Analytics & Ops', defaultMonthly: 14, perSeat: true, replaceable: false, blueprintKey: 'webhook', regex: /google\s*\*?\s*workspace|gsuite/i }
+      ];
+
+      // Extended merchant normalizer (60+ signatures including common non-catalog SaaS)
+      const EXTRA_MERCHANTS = [
+        { name: 'Figma', category: 'Project Management', replaceable: false, regex: /figma/i },
+        { name: 'Miro', category: 'Project Management', replaceable: true, blueprintKey: 'pm_overlap', regex: /miro\.com|realtimeboard/i },
+        { name: 'Webflow', category: 'CRM & Intake', replaceable: true, blueprintKey: 'intake', regex: /webflow/i },
+        { name: 'Mailchimp', category: 'CRM & Intake', replaceable: false, regex: /mailchimp/i },
+        { name: 'ActiveCampaign', category: 'CRM & Intake', replaceable: false, regex: /activecampaign/i },
+        { name: 'ConvertKit', category: 'CRM & Intake', replaceable: false, regex: /convertkit|kit\.com/i },
+        { name: 'Klaviyo', category: 'CRM & Intake', replaceable: false, regex: /klaviyo/i },
+        { name: 'Dropbox', category: 'Analytics & Ops', replaceable: true, blueprintKey: 'pm_overlap', regex: /dropbox/i },
+        { name: 'Box', category: 'Analytics & Ops', replaceable: true, blueprintKey: 'pm_overlap', regex: /box\.com|box\s*inc/i },
+        { name: '1Password', category: 'Analytics & Ops', replaceable: false, regex: /1password|agilebits/i },
+        { name: 'LastPass', category: 'Analytics & Ops', replaceable: false, regex: /lastpass/i },
+        { name: 'Canva', category: 'Analytics & Ops', replaceable: false, regex: /canva/i },
+        { name: 'Adobe Creative Cloud', category: 'Analytics & Ops', replaceable: false, regex: /adobe/i },
+        { name: 'Xero', category: 'Analytics & Ops', replaceable: false, regex: /xero/i },
+        { name: 'Gusto', category: 'Analytics & Ops', replaceable: false, regex: /gusto/i },
+        { name: 'Rippling', category: 'Analytics & Ops', replaceable: false, regex: /rippling/i },
+        { name: 'Deel', category: 'Analytics & Ops', replaceable: false, regex: /deel\.com|letsdeel/i },
+        { name: 'ClickFunnels', category: 'CRM & Intake', replaceable: true, blueprintKey: 'intake', regex: /clickfunnels/i },
+        { name: 'SurveyMonkey', category: 'CRM & Intake', replaceable: true, blueprintKey: 'intake', regex: /surveymonkey/i },
+        { name: 'Mixpanel', category: 'Analytics & Ops', replaceable: false, regex: /mixpanel/i }
+      ];
+
+      /* =========================================================================
+         3. PRESETS (DIRECTLY MODELED ON SPEC)
+         ========================================================================= */
+      const PRESET_A = [
+        { id: 'slack', seats: 2, monthly: 30, active30d: true },
+        { id: 'notion', seats: 2, monthly: 30, active30d: true },
+        { id: 'zapier', seats: 1, monthly: 99, active30d: true },
+        { id: 'calendly', seats: 2, monthly: 32, active30d: true },
+        { id: 'hubspot', seats: 2, monthly: 90, active30d: true },
+        { id: 'loom', seats: 2, monthly: 30, active30d: true },
+        { id: 'grammarly', seats: 2, monthly: 30, active30d: false },
+        { id: 'typeform', seats: 1, monthly: 59, active30d: true },
+        { id: 'intercom', seats: 2, monthly: 198, active30d: true },
+        { id: 'monday', seats: 2, monthly: 48, active30d: false },
+        { id: 'airtable', seats: 2, monthly: 48, active30d: true },
+        { id: 'docusign', seats: 2, monthly: 90, active30d: true },
+        { id: 'squarespace', seats: 1, monthly: 33, active30d: true },
+        { id: 'databox', seats: 1, monthly: 79, active30d: false },
+        { id: 'quickbooks', seats: 1, monthly: 90, active30d: true },
+        { id: 'gworkspace', seats: 2, monthly: 28, active30d: true },
+        { id: 'zoom', seats: 2, monthly: 36, active30d: true }
+      ];
+
+      const PRESET_B = [
+        { id: 'monday', seats: 12, monthly: 288, active30d: true },
+        { id: 'asana', seats: 12, monthly: 300, active30d: true },
+        { id: 'notion', seats: 12, monthly: 180, active30d: true },
+        { id: 'hubspot', seats: 3, monthly: 890, active30d: true },
+        { id: 'zapier', seats: 1, monthly: 450, active30d: true },
+        { id: 'docusign', seats: 4, monthly: 180, active30d: true },
+        { id: 'intercom', seats: 5, monthly: 495, active30d: true },
+        { id: 'calendly', seats: 12, monthly: 192, active30d: true },
+        { id: 'typeform', seats: 1, monthly: 99, active30d: true },
+        { id: 'slack', seats: 12, monthly: 180, active30d: true },
+        { id: 'databox', seats: 1, monthly: 159, active30d: false },
+        { id: 'loom', seats: 12, monthly: 180, active30d: false },
+        { id: 'grammarly', seats: 12, monthly: 180, active30d: true },
+        { id: 'airtable', seats: 6, monthly: 144, active30d: true },
+        { id: 'gworkspace', seats: 12, monthly: 168, active30d: true }
+      ];
+
+      /* =========================================================================
+         4. APPLICATION STATE
+         ========================================================================= */
+      let activeStack = []; // { uid, id, name, category, seats, monthly, active30d, replaceable, blueprintKey, overrideVerdict }
+      let showOwnedReplacements = true;
+      let verdictChartInstance = null;
+      let categoryChartInstance = null;
+
+      function createStackEntry(itemDef, overrides = {}) {
+        const seats = overrides.seats || 1;
+        const monthly = overrides.monthly !== undefined
+          ? overrides.monthly
+          : (itemDef.perSeat ? itemDef.defaultMonthly * seats : itemDef.defaultMonthly);
+        return {
+          uid: itemDef.id + '_' + Math.random().toString(36).slice(2, 7),
+          id: itemDef.id,
+          name: itemDef.name,
+          category: itemDef.category,
+          seats: seats,
+          monthly: monthly,
+          active30d: overrides.active30d !== undefined ? overrides.active30d : true,
+          replaceable: !!itemDef.replaceable,
+          blueprintKey: itemDef.blueprintKey || 'webhook',
+          overrideVerdict: overrides.overrideVerdict || 'auto' // auto | retain | kill | replace
+        };
+      }
+
+      function setActivePresetBtn(activeId) {
+        ['btnPresetA', 'btnPresetB'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('btn-primary', id === activeId);
+        });
+      }
+
+      function loadPreset(presetRows, label, activeBtnId) {
+        activeStack = presetRows.map(row => {
+          const def = TOOL_CATALOG.find(t => t.id === row.id);
+          return createStackEntry(def, row);
+        });
+        setActivePresetBtn(activeBtnId);
+        renderAll();
+        showToast('Loaded ' + label);
+      }
+
+      /* =========================================================================
+         5. DETERMINISTIC VERDICT & OVERLAP ENGINE
+         ========================================================================= */
+      function computeAudit() {
+        // Identify strict functional duplicates in Project Management & CRM/Forms
+        const pmActive = activeStack.filter(t => t.category === 'Project Management' && t.active30d);
+        // Primary PM keeper: Notion or highest-seat/first active tool
+        let primaryPmUid = null;
+        if (pmActive.length > 1) {
+          const notion = pmActive.find(t => t.id === 'notion');
+          primaryPmUid = notion ? notion.uid : pmActive[0].uid;
+        }
+
+        const intakeIds = new Set(['typeform', 'jotform', 'tally', 'paperform', 'docusign', 'pandadoc']);
+        const schedActive = activeStack.filter(t => t.category === 'Scheduling' && t.active30d);
+        let primarySchedUid = schedActive.length > 1 ? schedActive[0].uid : null;
+
+        return activeStack.map(item => {
+          let autoVerdict = 'retain';
+          let reason = 'Mission-critical core system';
+
+          if (!item.active30d) {
+            autoVerdict = 'kill';
+            reason = 'Zombie tool (inactive >30 days)';
+          } else if (item.category === 'Project Management' && pmActive.length > 1 && item.uid !== primaryPmUid) {
+            autoVerdict = showOwnedReplacements && item.replaceable ? 'replace' : 'kill';
+            reason = 'Redundant PM overlap with ' + (pmActive.find(p => p.uid === primaryPmUid)?.name || 'primary PM');
+          } else if (item.category === 'Scheduling' && schedActive.length > 1 && item.uid !== primarySchedUid) {
+            autoVerdict = 'kill';
+            reason = 'Duplicate scheduling link tool';
+          } else if (showOwnedReplacements && item.replaceable) {
+            autoVerdict = 'replace';
+            reason = 'Replaceable with $0 owned system';
+          } else if (intakeIds.has(item.id) && showOwnedReplacements) {
+            autoVerdict = 'replace';
+            reason = 'Replaceable with $0 owned form/doc flow';
+          }
+
+          const finalVerdict = item.overrideVerdict !== 'auto' ? item.overrideVerdict : autoVerdict;
+          const annual = Math.round(item.monthly * 12);
+          const blueprint = finalVerdict === 'replace' ? (BLUEPRINTS[item.blueprintKey] || BLUEPRINTS.webhook) : null;
+
+          return {
+            ...item,
+            finalVerdict,
+            reason,
+            annual,
+            blueprint
+          };
+        });
+      }
+
+      /* =========================================================================
+         6. ZERO-TRUST CLIENT-SIDE CSV PARSER & PII SANITIZER
+         ========================================================================= */
+      function sanitizePii(str) {
+        if (!str) return '';
+        return String(str)
+          // Strip 12-19 digit card/account numbers
+          .replace(/\b(?:\d[ -]*?){12,19}\b/g, '[CARD]')
+          // Strip masked card tails like XXXX-1234 or ****1234
+          .replace(/(?:x{4}|\*{4})[-\s]?\d{4}/gi, '[ACCT]')
+          // Strip email addresses
+          .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL]')
+          // Strip street addresses
+          .replace(/\b\d{1,5}\s+[A-Za-z0-9.\s]{2,25}\s+(?:St|Street|Ave|Avenue|Blvd|Rd|Road|Ln|Lane|Dr|Drive)\b/gi, '[ADDR]')
+          .trim();
+      }
+
+      function normalizeMerchant(rawDesc) {
+        const clean = sanitizePii(rawDesc);
+        for (const tool of TOOL_CATALOG) {
+          if (tool.regex.test(clean)) {
+            return { matched: true, catalogDef: tool, cleanName: tool.name };
+          }
+        }
+        for (const extra of EXTRA_MERCHANTS) {
+          if (extra.regex.test(clean)) {
+            return {
+              matched: true,
+              catalogDef: {
+                id: extra.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+                name: extra.name,
+                category: extra.category,
+                defaultMonthly: 29,
+                perSeat: false,
+                replaceable: extra.replaceable,
+                blueprintKey: extra.blueprintKey || 'webhook'
+              },
+              cleanName: extra.name
+            };
+          }
+        }
+        return { matched: false, cleanName: clean };
+      }
+
+      function processCsvFile(file) {
+        if (!window.Papa) {
+          showToast('CSV parser still loading, please retry.');
+          return;
+        }
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: function (results) {
+            const rows = results.data || [];
+            if (!rows.length) {
+              showToast('No rows detected in CSV.');
+              return;
+            }
+            const headers = Object.keys(rows[0]);
+            const descCol = headers.find(h => /desc|merchant|vendor|payee|name|memo/i.test(h)) || headers[1] || headers[0];
+            const amtCol = headers.find(h => /amount|debit|charge|total|price|cost/i.test(h)) || headers[headers.length - 1];
+
+            let matchedCount = 0;
+            let scrubbedTokens = 0;
+            const discovered = new Map();
+
+            rows.forEach(row => {
+              const rawDesc = String(row[descCol] || '');
+              const sanitized = sanitizePii(rawDesc);
+              if (sanitized !== rawDesc.trim()) scrubbedTokens++;
+
+              const rawAmt = String(row[amtCol] || '').replace(/[^0-9.-]/g, '');
+              const numAmt = Math.abs(parseFloat(rawAmt));
+              if (!numAmt || isNaN(numAmt)) return;
+
+              const norm = normalizeMerchant(sanitized);
+              if (norm.matched) {
+                matchedCount++;
+                const existing = discovered.get(norm.catalogDef.id);
+                // If annual charge (>10x default or flagged), or multiple charges, average/normalize
+                const monthlyEst = numAmt > 500 && norm.catalogDef.defaultMonthly < 60
+                  ? Math.round(numAmt / 12)
+                  : Math.round(numAmt);
+                if (!existing) {
+                  discovered.set(norm.catalogDef.id, { def: norm.catalogDef, monthly: monthlyEst });
+                }
+              }
+            });
+
+            if (discovered.size === 0) {
+              showToast('Parsed ' + rows.length + ' rows locally, no known SaaS vendors matched.');
+              return;
+            }
+
+            // Merge discovered vendors into activeStack
+            discovered.forEach(({ def, monthly }) => {
+              const idx = activeStack.findIndex(s => s.id === def.id);
+              if (idx >= 0) {
+                activeStack[idx].monthly = monthly;
+              } else {
+                activeStack.push(createStackEntry(def, { seats: 1, monthly: monthly, active30d: true }));
+              }
+            });
+
+            const statusEl = document.getElementById('csvStatus');
+            statusEl.innerHTML = '<strong>Zero-Trust Local Parse Complete:</strong> Scanned ' + rows.length + ' rows in browser memory, normalized <strong>' + discovered.size + ' SaaS vendors</strong> (' + matchedCount + ' transactions), and scrubbed ' + scrubbedTokens + ' PII tokens locally.';
+            statusEl.classList.add('visible');
+            renderAll();
+            showToast('Imported ' + discovered.size + ' SaaS tools from CSV');
+          },
+          error: function () {
+            showToast('Failed to parse CSV file.');
+          }
+        });
+      }
+
+      function downloadSampleCsv() {
+        const csv = [
+          'Transaction Date,Description,Amount,Cardholder',
+          '2026-11-02,ZAP*ZAPIER.COM 4111-XXXX-XXXX-8821,99.00,John Doe',
+          '2026-11-04,NOTION LABS INC SAN FRANCISCO,30.00,John Doe',
+          '2026-11-05,CALENDLY.COM ATLANTA GA,32.00,Jane Smith',
+          '2026-11-07,HUBSPOT*STARTER 888-482-7768,90.00,John Doe',
+          '2026-11-10,TYPEFORM.COM BARCELONA,59.00,Jane Smith',
+          '2026-11-12,MONDAY.COM*TEL AVIV,144.00,John Doe',
+          '2026-11-15,ASANA.COM SAN FRANCISCO,150.00,John Doe',
+          '2026-11-18,DOCUSIGN*SUBSCRIPTION,90.00,Jane Smith',
+          '2026-11-21,INTERCOM.IO DUBLIN,198.00,John Doe',
+          '2026-11-24,INTUIT*QUICKBOOKS ONLINE,90.00,John Doe',
+          '2026-11-26,SQSP*SQUARESPACE NYC,33.00,Jane Smith'
+        ].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sample-bank-saas-export.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Downloaded sample CSV');
+      }
+
+      /* =========================================================================
+         7. RENDERERS (CATALOG, KPIs, LEDGER, CHARTS, ROADMAP)
+         ========================================================================= */
+      function fmtMoney(n) {
+        return '$' + Math.round(n).toLocaleString('en-US');
+      }
+
+      function renderCatalog() {
+        const query = (document.getElementById('toolSearch').value || '').toLowerCase().trim();
+        const cat = document.getElementById('categoryFilter').value;
+        const container = document.getElementById('catalogList');
+        const activeIds = new Set(activeStack.map(s => s.id));
+
+        const filtered = TOOL_CATALOG.filter(t => {
+          const matchCat = cat === 'all' || t.category === cat;
+          const matchQ = !query || t.name.toLowerCase().includes(query) || t.category.toLowerCase().includes(query);
+          return matchCat && matchQ;
+        });
+
+        container.innerHTML = filtered.map(t => {
+          const isActive = activeIds.has(t.id);
+          const priceTxt = fmtMoney(t.defaultMonthly) + (t.perSeat ? '/seat/mo' : '/mo');
+          return `
+            <div class="catalog-item ${isActive ? 'is-active' : ''}">
+              <div class="catalog-item-info">
+                <div class="catalog-item-name">
+                  <span>${escapeHtml(t.name)}</span>
+                  ${t.replaceable ? '<span class="badge badge-replace" style="font-size:9px; padding:1px 5px;">$0 Alt</span>' : ''}
+                </div>
+                <div class="catalog-item-meta">${escapeHtml(t.category)} · ${priceTxt}</div>
+              </div>
+              <button type="button" class="btn btn-sm ${isActive ? 'btn-primary' : ''}" data-toggle-tool="${t.id}">
+                ${isActive ? 'Added ✓' : '+ Add'}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('activeCountLabel').textContent = activeStack.length + ' active';
+      }
+
+      function renderAll() {
+        const audited = computeAudit();
+        renderCatalog();
+        renderMetrics(audited);
+        renderLedger(audited);
+        renderRoadmap(audited);
+        renderCharts(audited);
+      }
+
+      function renderMetrics(audited) {
+        const totalMonthly = audited.reduce((acc, t) => acc + Number(t.monthly || 0), 0);
+        const totalAnnual = totalMonthly * 12;
+
+        const killItems = audited.filter(t => t.finalVerdict === 'kill');
+        const killAnnual = killItems.reduce((acc, t) => acc + t.annual, 0);
+
+        const replaceItems = audited.filter(t => t.finalVerdict === 'replace');
+        const replaceAnnual = replaceItems.reduce((acc, t) => acc + t.annual, 0);
+
+        const netReclaimed = killAnnual + replaceAnnual;
+        const pct = totalAnnual > 0 ? Math.round((netReclaimed / totalAnnual) * 100) : 0;
+
+        document.getElementById('kpiMonthlyBurn').textContent = fmtMoney(totalMonthly);
+        document.getElementById('kpiAnnualBurn').textContent = fmtMoney(totalAnnual) + ' / yr across ' + audited.length + ' tools';
+        document.getElementById('kpiKillWaste').textContent = fmtMoney(killAnnual);
+        document.getElementById('kpiKillSub').textContent = killItems.length + ' zombie / duplicate tool' + (killItems.length === 1 ? '' : 's');
+        document.getElementById('kpiReplacePotential').textContent = fmtMoney(replaceAnnual);
+        document.getElementById('kpiReplaceSub').textContent = replaceItems.length + ' replaceable w/ $0 code';
+        document.getElementById('kpiNetReclaimed').textContent = fmtMoney(netReclaimed);
+        document.getElementById('kpiNetPct').textContent = pct + '% annual burn reduction';
+      }
+
+      function renderLedger(audited) {
+        const tbody = document.getElementById('ledgerBody');
+        if (!audited.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">No tools in stack yet. Load Preset A/B, drop a CSV, or add tools from the left panel.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = audited.map(item => {
+          const badgeClass = item.finalVerdict === 'kill' ? 'badge-kill' : (item.finalVerdict === 'replace' ? 'badge-replace' : 'badge-retain');
+          const badgeLabel = item.finalVerdict === 'kill' ? 'KILL' : (item.finalVerdict === 'replace' ? 'REPLACE $0' : 'RETAIN');
+          return `
+            <tr data-uid="${item.uid}">
+              <td>
+                <div style="font-weight:600; color:var(--text-main);">${escapeHtml(item.name)}</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                  ${escapeHtml(item.category)} · <span style="color:var(--text-dim);">${escapeHtml(item.reason)}</span>
+                </div>
+                ${item.blueprint ? `<div class="blueprint-box"><strong>$0 OWNED BLUEPRINT:</strong> ${escapeHtml(item.blueprint)}</div>` : ''}
+              </td>
+              <td>
+                <input type="number" min="1" max="500" class="inline-seats" data-field="seats" data-uid="${item.uid}" value="${item.seats}" aria-label="Seats for ${escapeHtml(item.name)}">
+              </td>
+              <td>
+                <input type="number" min="0" step="1" class="inline-num" data-field="monthly" data-uid="${item.uid}" value="${item.monthly}" aria-label="Monthly cost for ${escapeHtml(item.name)}">
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm" data-toggle-active="${item.uid}" style="min-width:74px; ${!item.active30d ? 'border-color:var(--accent-rose); color:var(--accent-rose);' : ''}">
+                  ${item.active30d ? 'Yes ✓' : 'No (Zombie)'}
+                </button>
+              </td>
+              <td>
+                <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                  <span class="badge ${badgeClass}">${badgeLabel}</span>
+                  <select class="inline-select" data-field="overrideVerdict" data-uid="${item.uid}" aria-label="Verdict override for ${escapeHtml(item.name)}">
+                    <option value="auto" ${item.overrideVerdict === 'auto' ? 'selected' : ''}>Auto</option>
+                    <option value="retain" ${item.overrideVerdict === 'retain' ? 'selected' : ''}>Force Retain</option>
+                    <option value="kill" ${item.overrideVerdict === 'kill' ? 'selected' : ''}>Force Kill</option>
+                    <option value="replace" ${item.overrideVerdict === 'replace' ? 'selected' : ''}>Force Replace</option>
+                  </select>
+                </div>
+              </td>
+              <td class="mono-num" style="text-align:right; font-weight:600;">${fmtMoney(item.annual)}</td>
+              <td style="text-align:center;">
+                <button type="button" class="btn btn-sm" data-remove="${item.uid}" title="Remove tool" aria-label="Remove ${escapeHtml(item.name)}">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderRoadmap(audited) {
+        const w1 = audited.filter(t => t.finalVerdict === 'kill');
+        const w2 = audited.filter(t => t.reason.toLowerCase().includes('overlap') || t.reason.toLowerCase().includes('duplicate'));
+        const w3 = audited.filter(t => t.finalVerdict === 'replace');
+
+        const w1List = document.getElementById('roadmapW1');
+        w1List.innerHTML = w1.length
+          ? w1.map(t => `<li>Cancel <strong>${escapeHtml(t.name)}</strong> (${escapeHtml(t.reason)}) — saves <span class="mono-num">${fmtMoney(t.annual)}/yr</span></li>`).join('')
+          : '<li>No zombie or immediate-kill subscriptions detected.</li>';
+        document.getElementById('roadmapW1Savings').textContent = 'Reclaimed: ' + fmtMoney(w1.reduce((a, b) => a + b.annual, 0)) + ' / yr';
+
+        const w2List = document.getElementById('roadmapW2');
+        w2List.innerHTML = w2.length
+          ? w2.map(t => `<li>Migrate workflows off <strong>${escapeHtml(t.name)}</strong> into your core workspace environment.</li>`).join('')
+          : '<li>Zero multi-tool category overlaps detected.</li>';
+        document.getElementById('roadmapW2Savings').textContent = 'Consolidated: ' + w2.length + ' overlap' + (w2.length === 1 ? '' : 's');
+
+        const w3List = document.getElementById('roadmapW3');
+        w3List.innerHTML = w3.length
+          ? w3.map(t => `<li>Replace <strong>${escapeHtml(t.name)}</strong> (${fmtMoney(t.annual)}/yr) &rarr; ${escapeHtml(t.blueprint)}</li>`).join('')
+          : '<li>Toggle "Show $0 Owned Replacements" ON to view Apps Script migration targets.</li>';
+        document.getElementById('roadmapW3Savings').textContent = 'Reclaimed: ' + fmtMoney(w3.reduce((a, b) => a + b.annual, 0)) + ' / yr';
+      }
+
+      function renderCharts(auditedArg) {
+        if (!window.Chart) return;
+        const audited = auditedArg || computeAudit();
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const textColor = isLight ? '#465B51' : '#94A89E';
+        const gridColor = isLight ? 'rgba(6, 78, 59, 0.08)' : 'rgba(167, 243, 208, 0.08)';
+
+        const retainSum = audited.filter(t => t.finalVerdict === 'retain').reduce((a, b) => a + b.annual, 0);
+        const killSum = audited.filter(t => t.finalVerdict === 'kill').reduce((a, b) => a + b.annual, 0);
+        const replaceSum = audited.filter(t => t.finalVerdict === 'replace').reduce((a, b) => a + b.annual, 0);
+
+        const ctx1 = document.getElementById('verdictChart').getContext('2d');
+        if (verdictChartInstance) verdictChartInstance.destroy();
+        verdictChartInstance = new Chart(ctx1, {
+          type: 'doughnut',
+          data: {
+            labels: ['Retain (Core)', 'Kill (Pure Waste)', 'Replace ($0 Owned)'],
+            datasets: [{
+              data: [retainSum, killSum, replaceSum],
+              backgroundColor: ['#10B981', '#F43F5E', '#F59E0B'],
+              borderWidth: 0,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: textColor, font: { family: 'Inter', size: 11 }, boxWidth: 12, padding: 12 }
+              },
+              tooltip: {
+                callbacks: {
+                  label: ctx => ' ' + ctx.label + ': ' + fmtMoney(ctx.raw) + '/yr'
+                }
+              }
+            }
+          }
+        });
+
+        // Category breakdown bar chart
+        const cats = ['Project Management', 'Automation', 'CRM & Intake', 'Scheduling', 'Communication', 'Analytics & Ops'];
+        const shortCats = ['PM', 'Auto', 'CRM/Forms', 'Sched', 'Comm', 'Ops'];
+        const currentByCat = cats.map(c => audited.filter(t => t.category === c).reduce((a, b) => a + b.annual, 0));
+        const postByCat = cats.map(c => audited.filter(t => t.category === c && t.finalVerdict === 'retain').reduce((a, b) => a + b.annual, 0));
+
+        const ctx2 = document.getElementById('categoryChart').getContext('2d');
+        if (categoryChartInstance) categoryChartInstance.destroy();
+        categoryChartInstance = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: shortCats,
+            datasets: [
+              { label: 'Current Annual', data: currentByCat, backgroundColor: isLight ? 'rgba(6, 95, 70, 0.25)' : 'rgba(148, 168, 158, 0.28)', borderRadius: 5 },
+              { label: 'Post-Audit Annual', data: postByCat, backgroundColor: '#10B981', borderRadius: 5 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 } }, grid: { display: false } },
+              y: { ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) }, grid: { color: gridColor } }
+            },
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: textColor, font: { family: 'Inter', size: 11 }, boxWidth: 12, padding: 12 }
+              }
+            }
+          }
+        });
+      }
+
+      /* =========================================================================
+         8. PDF & MARKDOWN EXPORT
+         ========================================================================= */
+      function exportPdfRoadmap() {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('PDF engine still loading, please retry.');
+          return;
+        }
+        const audited = computeAudit();
+        const totalAnnual = audited.reduce((a, b) => a + b.annual, 0);
+        const reclaimed = audited.filter(t => t.finalVerdict !== 'retain').reduce((a, b) => a + b.annual, 0);
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+
+        doc.setFillColor(6, 78, 59);
+        doc.rect(0, 0, 612, 72, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.text('StackAudit — 30-Day Kill-or-Replace Roadmap', 36, 36);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text('Current Annual Burn: ' + fmtMoney(totalAnnual) + '   |   12-Month Cash Reclaimed: ' + fmtMoney(reclaimed) + '   |   Generated: ' + new Date().toLocaleDateString(), 36, 56);
+
+        const rows = audited.map(t => [
+          t.name,
+          t.category,
+          String(t.seats),
+          fmtMoney(t.monthly) + '/mo',
+          fmtMoney(t.annual) + '/yr',
+          t.finalVerdict.toUpperCase(),
+          t.blueprint ? t.blueprint : t.reason
+        ]);
+
+        doc.autoTable({
+          startY: 88,
+          head: [['Tool', 'Category', 'Seats', 'Monthly', 'Annual', 'Verdict', 'Action / $0 Owned Architecture']],
+          body: rows,
+          styles: { fontSize: 8.5, cellPadding: 5 },
+          headStyles: { fillColor: [5, 150, 105], textColor: 255, fontStyle: 'bold' },
+          columnStyles: { 6: { cellWidth: 185 } }
+        });
+
+        const finalY = doc.lastAutoTable.finalY + 22;
+        doc.setTextColor(30, 41, 59);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('Ready to deploy these $0 Google Apps Script & Workspace replacements in 2 weeks?', 36, finalY);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.text('Engineered by Harold Castro · Portfolio: https://haroldjpcastro.github.io/ · Book Strategy Call: https://calendar.app.google/KG8VgEm2BWaaafAU6', 36, finalY + 16);
+
+        doc.save('StackAudit-30-Day-Roadmap.pdf');
+        showToast('Exported StackAudit-30-Day-Roadmap.pdf');
+      }
+
+      function copyMarkdownPlan() {
+        const audited = computeAudit();
+        const totalAnnual = audited.reduce((a, b) => a + b.annual, 0);
+        const reclaimed = audited.filter(t => t.finalVerdict !== 'retain').reduce((a, b) => a + b.annual, 0);
+        const lines = [
+          '# StackAudit — 30-Day Kill-or-Replace Roadmap',
+          `- **Current Annual Burn:** ${fmtMoney(totalAnnual)}/yr`,
+          `- **Net 12-Month Cash Reclaimed:** ${fmtMoney(reclaimed)}/yr`,
+          '',
+          '| Tool | Category | Monthly | Annual | Verdict | Action / Blueprint |',
+          '| :--- | :--- | ---: | ---: | :--- | :--- |',
+          ...audited.map(t => `| ${t.name} | ${t.category} | ${fmtMoney(t.monthly)} | ${fmtMoney(t.annual)} | ${t.finalVerdict.toUpperCase()} | ${t.blueprint || t.reason} |`)
+        ];
+        navigator.clipboard.writeText(lines.join('\n')).then(() => {
+          showToast('Copied Markdown roadmap to clipboard');
+        }).catch(() => {
+          showToast('Clipboard permission denied');
+        });
+      }
+
+      /* =========================================================================
+         9. UTILITIES & EVENT WIRING
+         ========================================================================= */
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2800);
+      }
+
+      function wireEvents() {
+        // Theme toggle
+        document.getElementById('btnTheme').addEventListener('click', () => {
+          const next = THEME_MODES[(THEME_MODES.indexOf(themeMode) + 1) % THEME_MODES.length];
+          applyTheme(next);
+        });
+
+        // Specular card pointer tracking
+        document.addEventListener('pointermove', e => {
+          const card = e.target.closest('.specular-card');
+          if (!card) return;
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
+          card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
+        });
+
+        // Presets
+        document.getElementById('btnPresetA').addEventListener('click', () => loadPreset(PRESET_A, 'Preset A: 2-Person Agency', 'btnPresetA'));
+        document.getElementById('btnPresetB').addEventListener('click', () => loadPreset(PRESET_B, 'Preset B: 12-Person Ops Team', 'btnPresetB'));
+        document.getElementById('btnClearStack').addEventListener('click', () => {
+          activeStack = [];
+          setActivePresetBtn(null);
+          document.getElementById('csvStatus').classList.remove('visible');
+          renderAll();
+          showToast('Cleared active stack');
+        });
+
+        // Catalog search & filter
+        document.getElementById('toolSearch').addEventListener('input', renderCatalog);
+        document.getElementById('categoryFilter').addEventListener('change', renderCatalog);
+
+        // Catalog toggle add/remove
+        document.getElementById('catalogList').addEventListener('click', e => {
+          const btn = e.target.closest('[data-toggle-tool]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-toggle-tool');
+          const idx = activeStack.findIndex(s => s.id === id);
+          if (idx >= 0) {
+            activeStack.splice(idx, 1);
+          } else {
+            const def = TOOL_CATALOG.find(t => t.id === id);
+            if (def) activeStack.push(createStackEntry(def, { seats: 1 }));
+          }
+          renderAll();
+        });
+
+        // Ledger inline edits
+        const ledgerBody = document.getElementById('ledgerBody');
+        ledgerBody.addEventListener('input', e => {
+          const uid = e.target.getAttribute('data-uid');
+          const field = e.target.getAttribute('data-field');
+          if (!uid || !field) return;
+          const item = activeStack.find(s => s.uid === uid);
+          if (!item) return;
+          if (field === 'seats') {
+            const newSeats = Math.max(1, parseInt(e.target.value, 10) || 1);
+            const def = TOOL_CATALOG.find(t => t.id === item.id);
+            if (def && def.perSeat && item.seats > 0) {
+              const unit = item.monthly / item.seats;
+              item.monthly = Math.round(unit * newSeats);
+            }
+            item.seats = newSeats;
+          } else if (field === 'monthly') {
+            item.monthly = Math.max(0, parseFloat(e.target.value) || 0);
+          }
+          const audited = computeAudit();
+          renderMetrics(audited);
+          renderRoadmap(audited);
+          renderCharts(audited);
+          // Update row annual cell without losing input focus
+          const row = e.target.closest('tr');
+          if (row) {
+            const aItem = audited.find(x => x.uid === uid);
+            if (aItem) {
+              row.children[5].textContent = fmtMoney(aItem.annual);
+              if (field === 'seats') {
+                const mInput = row.querySelector('[data-field="monthly"]');
+                if (mInput) mInput.value = item.monthly;
+              }
+            }
+          }
+        });
+
+        ledgerBody.addEventListener('change', e => {
+          const uid = e.target.getAttribute('data-uid');
+          const field = e.target.getAttribute('data-field');
+          if (!uid || field !== 'overrideVerdict') return;
+          const item = activeStack.find(s => s.uid === uid);
+          if (item) {
+            item.overrideVerdict = e.target.value;
+            renderAll();
+          }
+        });
+
+        ledgerBody.addEventListener('click', e => {
+          const toggleBtn = e.target.closest('[data-toggle-active]');
+          if (toggleBtn) {
+            const uid = toggleBtn.getAttribute('data-toggle-active');
+            const item = activeStack.find(s => s.uid === uid);
+            if (item) {
+              item.active30d = !item.active30d;
+              renderAll();
+            }
+            return;
+          }
+          const remBtn = e.target.closest('[data-remove]');
+          if (remBtn) {
+            const uid = remBtn.getAttribute('data-remove');
+            activeStack = activeStack.filter(s => s.uid !== uid);
+            renderAll();
+          }
+        });
+
+        // Show $0 Owned Replacements toggle
+        document.getElementById('toggleOwned').addEventListener('change', e => {
+          showOwnedReplacements = e.target.checked;
+          renderAll();
+        });
+
+        // CSV Dropzone & Picker
+        const dropZone = document.getElementById('csvDropZone');
+        const fileInput = document.getElementById('csvFileInput');
+        document.getElementById('btnPickCsv').addEventListener('click', e => {
+          e.stopPropagation();
+          fileInput.click();
+        });
+        document.getElementById('btnDownloadSampleCsv').addEventListener('click', e => {
+          e.stopPropagation();
+          downloadSampleCsv();
+        });
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+          e.preventDefault();
+          dropZone.classList.remove('drag-over');
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) processCsvFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', () => {
+          if (fileInput.files && fileInput.files[0]) processCsvFile(fileInput.files[0]);
+          fileInput.value = '';
+        });
+
+        // Custom Tool Modal
+        const modal = document.getElementById('customModal');
+        document.getElementById('btnOpenCustom').addEventListener('click', () => modal.classList.add('is-open'));
+        document.getElementById('btnCloseCustom').addEventListener('click', () => modal.classList.remove('is-open'));
+        document.getElementById('btnCancelCustom').addEventListener('click', () => modal.classList.remove('is-open'));
+        modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('is-open'); });
+        document.getElementById('customToolForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('custName').value.trim();
+          const category = document.getElementById('custCategory').value;
+          const seats = Math.max(1, parseInt(document.getElementById('custSeats').value, 10) || 1);
+          const monthly = Math.max(0, parseFloat(document.getElementById('custMonthly').value) || 0);
+          const active30d = document.getElementById('custActive').value === 'true';
+          if (!name) return;
+          activeStack.unshift({
+            uid: 'custom_' + Date.now(),
+            id: 'custom_' + Date.now(),
+            name,
+            category,
+            seats,
+            monthly,
+            active30d,
+            replaceable: ['Automation', 'Scheduling', 'CRM & Intake'].includes(category),
+            blueprintKey: category === 'Scheduling' ? 'scheduling' : (category === 'CRM & Intake' ? 'intake' : 'webhook'),
+            overrideVerdict: 'auto'
+          });
+          modal.classList.remove('is-open');
+          e.target.reset();
+          renderAll();
+          showToast('Added ' + name + ' to audit');
+        });
+
+        // Exports
+        document.getElementById('btnExportPdf').addEventListener('click', exportPdfRoadmap);
+        document.getElementById('btnExportPdf2').addEventListener('click', exportPdfRoadmap);
+        document.getElementById('btnCopySummary').addEventListener('click', copyMarkdownPlan);
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        applyTheme(themeMode);
+        wireEvents();
+        loadPreset(PRESET_B, 'Preset B: 12-Person Ops Team', 'btnPresetB');
+      });
+    })();
+  </script>
+</body>
+</html>
