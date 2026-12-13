@@ -2094,21 +2094,30 @@
 
         doc.autoTable({
           startY: 88,
+          margin: { left: 36, right: 36 },
+          tableWidth: 540,
           head: [['Tool', 'Category', 'Seats', 'Monthly', 'Annual', 'Verdict', 'Action / $0 Owned Architecture']],
           body: rows,
-          styles: { fontSize: 8.5, cellPadding: 5 },
+          styles: { fontSize: 8.5, cellPadding: 4.5, overflow: 'linebreak' },
           headStyles: { fillColor: [5, 150, 105], textColor: 255, fontStyle: 'bold' },
-          columnStyles: { 6: { cellWidth: 185 } }
+          columnStyles: { 6: { cellWidth: 165 } }
         });
 
-        const finalY = doc.lastAutoTable.finalY + 22;
+        let finalY = doc.lastAutoTable.finalY + 22;
+        if (finalY > 730) {
+          doc.addPage();
+          finalY = 44;
+        }
         doc.setTextColor(30, 41, 59);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('Ready to deploy these $0 Google Apps Script & Workspace replacements in 2 weeks?', 36, finalY);
+        doc.setFontSize(10.5);
+        const ctaHeading = doc.splitTextToSize('Ready to deploy these $0 Google Apps Script & Workspace replacements in 2 weeks?', 540);
+        doc.text(ctaHeading, 36, finalY);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        doc.text('Engineered by Harold Castro · Portfolio: https://haroldjpcastro.github.io/ · Book Strategy Call: https://calendar.app.google/KG8VgEm2BWaaafAU6', 36, finalY + 16);
+        doc.setFontSize(9);
+        const line1Y = finalY + (ctaHeading.length * 13) + 2;
+        doc.text('Engineered by Harold Castro  |  Portfolio: https://haroldjpcastro.github.io/', 36, line1Y);
+        doc.text('Book Technical Strategy Call: https://calendar.app.google/KG8VgEm2BWaaafAU6', 36, line1Y + 13);
 
         doc.save('StackAudit-30-Day-Roadmap.pdf');
         showToast('Exported StackAudit-30-Day-Roadmap.pdf');
